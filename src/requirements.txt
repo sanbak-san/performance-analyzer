@@ -1,0 +1,5 @@
+# Python requirements for performance analyzer
+azure-identity
+azure-monitor-query
+pandas
+numpy

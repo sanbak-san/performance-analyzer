@@ -1,0 +1,6 @@
+# requirements.txt for Azure Function
+azure-functions
+azure-identity
+azure-monitor-query
+azure-storage-blob
+openai
