@@ -1,81 +1,94 @@
 import logging
 import os
-import azure.functions as func
-from azure.identity import DefaultAzureCredential
-from azure.monitor.query import LogsQueryClient
-import os
-import logging
+
 import azure.functions as func
 from azure.identity import ManagedIdentityCredential
 from azure.monitor.query import LogsQueryClient
-import openai
-from azure.identity import DefaultAzureCredential
+from openai import AzureOpenAI
 
-# Timer trigger entry point
+
 def main(mytimer: func.TimerRequest) -> None:
-    utc_timestamp = (mytimer.schedule_status.last if mytimer.schedule_status else None)
-    logging.info(f'Function triggered at {utc_timestamp}')
+    logging.info('APIM performance analysis triggered')
 
-    # Use managed identity for authentication
     credential = ManagedIdentityCredential()
-    client = LogsQueryClient(credential)
-    workspace_id = os.environ.get('LOG_ANALYTICS_WORKSPACE_ID', 'replace-with-workspace-id')
+    logs_client = LogsQueryClient(credential)
+    workspace_id = os.environ['LOG_ANALYTICS_WORKSPACE_ID']
 
-    # Query to get recent APIM requests and their operation_Id (trace id)
+    # Step 1: fetch recent APIM requests together with their distributed trace ID
     apim_query = """
     requests
     | where cloud_RoleName == 'apim' and timestamp > ago(1h)
     | project operation_Id, name, url, duration, resultCode, success, timestamp
+    | order by timestamp desc
+    | take 20
     """
 
-    apim_response = client.query_workspace(
+    apim_response = logs_client.query_workspace(
         workspace_id=workspace_id,
         query=apim_query,
         timespan=None
     )
 
-    if apim_response.status == 'Success':
-        for row in apim_response.tables[0].rows:
-            operation_id = row[0]
-            logging.info(f"APIM Request: {row}")
-            # For each operation_Id, follow the trace through dependencies and other telemetry
-            trace_query = f"""
-            union requests, dependencies
-            | where operation_Id == '{operation_id}'
-            | project type, name, target, duration, resultCode, success, timestamp
-            | order by timestamp asc
-            """
-            trace_response = client.query_workspace(
-                workspace_id=workspace_id,
-                query=trace_query,
-                timespan=None
+    if apim_response.status != 'Success':
+        logging.error(f'APIM query failed: {apim_response.status}')
+        return
+
+    rows = apim_response.tables[0].rows
+    if not rows:
+        logging.info('No APIM requests in the past hour — nothing to analyse')
+        return
+
+    # Step 2: build the OpenAI client once (reuses the same managed identity token)
+    openai_token = credential.get_token('https://cognitiveservices.azure.com/.default').token
+    openai_client = AzureOpenAI(
+        azure_endpoint=os.environ['AZURE_OPENAI_ENDPOINT'],
+        azure_ad_token=openai_token,
+        api_version='2024-02-01',
+    )
+    openai_deployment = os.environ.get('AZURE_OPENAI_DEPLOYMENT', 'gpt-35-turbo')
+
+    # Step 3: for each trace, follow it across all components then ask OpenAI for insights
+    for row in rows:
+        operation_id = row[0]
+
+        trace_query = f"""
+        union requests, dependencies
+        | where operation_Id == '{operation_id}'
+        | project itemType, name, target, duration, resultCode, success, timestamp
+        | order by timestamp asc
+        """
+
+        trace_response = logs_client.query_workspace(
+            workspace_id=workspace_id,
+            query=trace_query,
+            timespan=None
+        )
+
+        if trace_response.status != 'Success':
+            logging.warning(f'Trace query failed for operation_Id {operation_id}: {trace_response.status}')
+            continue
+
+        trace_steps = [str(r) for r in trace_response.tables[0].rows]
+        if not trace_steps:
+            continue
+
+        try:
+            prompt = (
+                'You are an expert in distributed tracing and API performance. '
+                'Given the following trace steps, summarise any performance issues, '
+                'bottlenecks, or patterns. Suggest possible root causes and improvements.'
+                '\n\nTrace steps:\n' + '\n'.join(trace_steps)
             )
-            if trace_response.status == 'Success':
-                trace_steps = [str(trace_row) for trace_row in trace_response.tables[0].rows]
-                # AI analysis using Azure OpenAI (assumes environment variables for endpoint and key)
-                openai.api_type = "azure_ad"
-                openai.api_base = os.environ.get("AZURE_OPENAI_ENDPOINT", "")
-                openai.api_version = "2023-05-15"
-                # Use managed identity (DefaultAzureCredential) for authentication
-                openai_token = DefaultAzureCredential().get_token("https://cognitiveservices.azure.com/.default").token
-                try:
-                    prompt = (
-                        "You are an expert in distributed tracing and API performance. "
-                        "Given the following trace steps, summarize any performance issues, bottlenecks, or patterns. "
-                        "Suggest possible root causes and improvements.\n\nTrace steps:\n" + "\n".join(trace_steps)
-                    )
-                    response = openai.ChatCompletion.create(
-                        engine=os.environ.get("AZURE_OPENAI_DEPLOYMENT", "gpt-35-turbo"),
-                        messages=[{"role": "system", "content": "You are an API performance expert."},
-                                  {"role": "user", "content": prompt}],
-                        max_tokens=300,
-                        azure_ad_token=openai_token
-                    )
-                    ai_summary = response.choices[0].message["content"]
-                    logging.info(f"AI Analysis for operation {operation_id}: {ai_summary}")
-                except Exception as e:
-                    logging.error(f"AI analysis failed: {e}")
-            else:
-                logging.error(f"Trace query failed for operation_Id {operation_id}: {trace_response.status}")
-    else:
-        logging.error(f"APIM query failed: {apim_response.status}")
+            response = openai_client.chat.completions.create(
+                model=openai_deployment,
+                messages=[
+                    {'role': 'system', 'content': 'You are an API performance expert.'},
+                    {'role': 'user', 'content': prompt},
+                ],
+                max_tokens=400,
+            )
+            ai_summary = response.choices[0].message.content
+            logging.info(f'[{operation_id}] {ai_summary}')
+        except Exception as exc:
+            logging.error(f'AI analysis failed for operation {operation_id}: {exc}')
+
