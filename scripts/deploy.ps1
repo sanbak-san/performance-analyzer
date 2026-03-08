@@ -56,6 +56,20 @@ az webapp config appsettings set `
     --only-show-errors | Out-Null
 Write-Host "==> FUNCTION_APP_KEY set on Logic App."
 
+# Also push the function host key to the APIM named value so the /transform operation policy
+# can inject it as the x-functions-key header.
+Write-Host "==> Updating APIM named value 'function-app-host-key'..."
+$nvFuncKeyFile = Join-Path ([System.IO.Path]::GetTempPath()) "apim-nv-funckey.json"
+@{ properties = @{ displayName = "function-app-host-key"; value = $funcHostKey; secret = $true } } `
+    | ConvertTo-Json | Set-Content $nvFuncKeyFile -Encoding UTF8
+az rest --method put `
+    --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.ApiManagement/service/${apimName}/namedValues/function-app-host-key?api-version=2021-08-01" `
+    --body "@$nvFuncKeyFile" `
+    --headers "Content-Type=application/json" `
+    --only-show-errors | Out-Null
+Remove-Item $nvFuncKeyFile -Force
+Write-Host "==> APIM function-app-host-key updated."
+
 # --- Post-deployment: deploy Logic App workflow files to Azure Files share ---
 # Logic App Standard (WS1 plan) reads workflow definitions, connections.json and
 # parameters.json from the Azure Files share (WEBSITE_CONTENTSHARE), NOT from

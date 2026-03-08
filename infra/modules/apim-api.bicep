@@ -19,6 +19,9 @@ param logicAppTriggerNamedValue string
 @description('Base URL of the Function App (e.g. https://<funcName>.azurewebsites.net). The /api/transform path is appended by the operation policy.')
 param functionAppBaseUrl string
 
+@description('Display name / key of the APIM named value that stores the Function App host key. Updated by the deploy script after deployment.')
+param functionAppKeyNamedValue string
+
 // ---------------------------------------------------------------------------
 // Named value: Logic App trigger URL (secret, updated post-deployment)
 // ---------------------------------------------------------------------------
@@ -30,6 +33,20 @@ resource logicAppTriggerUrl 'Microsoft.ApiManagement/service/namedValues@2021-08
     // Placeholder replaced by the deploy script after the Logic App is deployed.
     // Must be a syntactically valid absolute URL — APIM validates the send-request policy at deploy time.
     value: 'https://placeholder.invalid/update-after-deploy'
+    secret: true
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Named value: Function App host key (secret, updated post-deployment)
+// ---------------------------------------------------------------------------
+
+resource functionAppKey 'Microsoft.ApiManagement/service/namedValues@2021-08-01' = {
+  name: '${apimName}/${functionAppKeyNamedValue}'
+  properties: {
+    displayName: functionAppKeyNamedValue
+    // Placeholder replaced by the deploy script after the Function App host key is retrieved.
+    value: 'placeholder-updated-post-deploy'
     secret: true
   }
 }
@@ -148,6 +165,6 @@ resource transformOpPolicy 'Microsoft.ApiManagement/service/apis/operations/poli
   name: 'policy'
   properties: {
     format: 'rawxml'
-    value: '<policies><inbound><base /><set-backend-service base-url="${functionAppBaseUrl}" /><rewrite-uri template="/api/transform" /></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /><set-status code="502" reason="Function App call failed" /></on-error></policies>'
+    value: '<policies><inbound><base /><set-backend-service base-url="${functionAppBaseUrl}" /><rewrite-uri template="/api/transform" /><set-header name="x-functions-key" exists-action="override"><value>{{${functionAppKeyNamedValue}}}</value></set-header></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /><set-status code="502" reason="Function App call failed" /></on-error></policies>'
   }
 }

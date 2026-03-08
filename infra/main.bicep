@@ -286,6 +286,7 @@ module apimApi 'modules/apim-api.bicep' = {
   params: {
     apimName: apimName
     logicAppTriggerNamedValue: logicAppTriggerNamedValue
+    functionAppKeyNamedValue: 'function-app-host-key'
     functionAppBaseUrl: functionAppBaseUrl
   }
   dependsOn: [apim, logicApp]
