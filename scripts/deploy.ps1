@@ -4,7 +4,9 @@ param(
     [string]$ResourceGroup = "paai-rg-dev",
     [string]$Location = "westeurope",
     [string]$Env = "dev",
-    [string]$Prefix = "paai"
+    [string]$Prefix = "paai",
+    [string]$ApimPublisherEmail = "stefan.anbeek@hso.com",
+    [string]$ApimPublisherName = "Stefan Anbeek"
 )
 
 Set-StrictMode -Version Latest
@@ -14,10 +16,11 @@ Write-Host "==> Creating resource group '$ResourceGroup'..."
 az group create --name $ResourceGroup --location $Location | Out-Null
 
 Write-Host "==> Deploying Bicep template..."
+$templateFile = Join-Path $PSScriptRoot "../infra/main.bicep"
 $deployOutput = az deployment group create `
     --resource-group $ResourceGroup `
-    --template-file "../infra/main.bicep" `
-    --parameters "env=$Env" "prefix=$Prefix" `
+    --template-file $templateFile `
+    --parameters "env=$Env" "prefix=$Prefix" "apimPublisherEmail=$ApimPublisherEmail" "apimPublisherName=$ApimPublisherName" `
     --query "properties.outputs" `
     --output json | ConvertFrom-Json
 
@@ -50,7 +53,31 @@ az apim nv update `
 
 Write-Host "==> APIM named value updated."
 
-# --- Output APIM gateway URL and subscription key for testing ---
+# --- Post-deployment: retrieve APIM master subscription key ---
+Write-Host "==> Retrieving APIM subscription key..."
+$subscriptionId = az account show --query id -o tsv
+$apimSecrets = az rest `
+    --method post `
+    --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.ApiManagement/service/${apimName}/subscriptions/master/listSecrets?api-version=2021-08-01" `
+    --output json | ConvertFrom-Json
+$subscriptionKey = $apimSecrets.primaryKey
+Write-Host "==> APIM subscription key retrieved."
+
+# --- Post-deployment: update Postman environment file with live values ---
+$envFile = Join-Path $PSScriptRoot "../postman/performance-analyzer.postman_environment.json"
+if (Test-Path $envFile) {
+    Write-Host "==> Updating Postman environment file..."
+    $apimGatewayUrl = "https://${apimName}.azure-api.net/datacollection"
+    $postmanEnv = Get-Content $envFile -Raw | ConvertFrom-Json
+    foreach ($var in $postmanEnv.values) {
+        if ($var.key -eq "apimGatewayUrl") { $var.value = $apimGatewayUrl }
+        if ($var.key -eq "subscriptionKey") { $var.value = $subscriptionKey }
+    }
+    $postmanEnv | ConvertTo-Json -Depth 10 | Set-Content $envFile -Encoding UTF8
+    Write-Host "==> Postman environment updated: $envFile"
+}
+
+# --- Output APIM gateway URL ---
 $apimGatewayUrl = "https://${apimName}.azure-api.net/datacollection"
 Write-Host ""
 Write-Host "=== Deployment complete ==="
@@ -58,6 +85,3 @@ Write-Host "APIM Gateway URL : $apimGatewayUrl"
 Write-Host "Endpoints:"
 Write-Host "  POST $apimGatewayUrl/collectlogic  -> Logic App (collect + transform)"
 Write-Host "  POST $apimGatewayUrl/transform     -> Function App (transform only)"
-Write-Host ""
-Write-Host "Retrieve your APIM subscription key:"
-Write-Host "  az apim subscription list --resource-group $ResourceGroup --service-name $apimName --query '[0].primaryKey' -o tsv"
