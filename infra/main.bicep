@@ -321,14 +321,8 @@ module roleAssignments 'modules/role-assignments.bicep' = {
 // Outputs — consumed by the deploy script for post-deployment wiring
 // ---------------------------------------------------------------------------
 
-@description('Name of the API Management service. The deploy script uses this to update the Logic App named value.')
+@description('Name of the API Management service.')
 output apimName string = apim.name
-
-@description('Name of the Application Insights component.')
-output appInsightsName string = appInsights.name
-
-@description('Name of the Log Analytics workspace.')
-output logAnalyticsName string = logAnalytics.name
 
 @description('Name of the Azure Function App.')
 output functionAppName string = functionApp.name
@@ -336,8 +330,5 @@ output functionAppName string = functionApp.name
 @description('Name of the Logic App Standard site.')
 output logicAppName string = logicApp.outputs.logicAppName
 
-@description('Name of the storage account. The deploy script uses this to upload workflow files to the Azure Files share.')
+@description('Name of the storage account. Used by the deploy script to upload workflow files to the Azure Files share.')
 output storageAccountName string = storageAccount.name
-
-@description('Azure OpenAI service endpoint URL.')
-output openaiEndpoint string = openai.properties.endpoint
