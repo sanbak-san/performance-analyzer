@@ -267,7 +267,7 @@ module logicApp 'modules/logicapp.bicep' = {
   params: {
     location: location
     logicAppName: logicAppName
-    functionAppTransformUrl: '${functionAppBaseUrl}/api/transform'
+    functionAppResourceId: functionApp.id
     storageConnectionString: storageConnectionString
     appInsightsConnectionString: appInsights.properties.ConnectionString
   }
@@ -298,6 +298,7 @@ module roleAssignments 'modules/role-assignments.bicep' = {
     storageAccountName: storageAccountName
     functionAppPrincipalId: functionApp.identity.principalId
     functionAppResourceId: functionApp.id
+    functionAppName: functionApp.name
     logicAppPrincipalId: logicApp.outputs.logicAppPrincipalId
     logicAppResourceId: logicApp.outputs.logicAppResourceId
     openaiName: openai.name
@@ -322,6 +323,9 @@ output functionAppName string = functionApp.name
 
 @description('Name of the Logic App Standard site.')
 output logicAppName string = logicApp.outputs.logicAppName
+
+@description('Name of the storage account. The deploy script uses this to upload workflow files to the Azure Files share.')
+output storageAccountName string = storageAccount.name
 
 @description('Azure OpenAI service endpoint URL.')
 output openaiEndpoint string = openai.properties.endpoint

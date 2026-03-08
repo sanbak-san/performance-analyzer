@@ -27,15 +27,18 @@
     },
     "actions": {
       "Transform_Payload": {
-        "type": "Http",
+        "type": "ServiceProvider",
         "runAfter": {},
         "inputs": {
-          "method": "POST",
-          "uri": "@appsetting('FUNCTION_APP_TRANSFORM_URL')",
-          "headers": {
-            "Content-Type": "application/json"
+          "parameters": {
+            "functionName": "transform",
+            "requestBody": "@triggerBody()"
           },
-          "body": "@triggerBody()"
+          "serviceProviderConfiguration": {
+            "connectionName": "transform-function",
+            "operationId": "callFunction",
+            "serviceProviderId": "/serviceProviders/azureFunctions"
+          }
         }
       },
       "Check_Transform_Status": {
@@ -115,7 +118,7 @@
           "statusCode": 500,
           "body": {
             "error": "Failed to reach transform service",
-            "details": "@result('Transform_Payload')"
+            "details": "@outputs('Transform_Payload')"
           },
           "headers": {
             "Content-Type": "application/json"

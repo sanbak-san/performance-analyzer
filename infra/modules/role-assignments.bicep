@@ -8,6 +8,7 @@
     - Function App → Storage:       Blob Data Contributor (write transformed data to blob)
     - Function App → OpenAI:        Cognitive Services User (call GPT model with managed identity)
     - Logic App    → Storage:       Blob Data Contributor (Logic App Standard runtime state)
+    - Logic App    → Function App:  Website Contributor  (invoke functions via managed identity)
 */
 
 @description('Name of the Log Analytics workspace to grant read access on.')
@@ -31,6 +32,9 @@ param logicAppResourceId string
 @description('Name of the Azure OpenAI resource. Used to scope the Cognitive Services User role assignment for the Function App.')
 param openaiName string
 
+@description('Name of the Function App. Logic App needs Website Contributor to invoke functions via managed identity.')
+param functionAppName string
+
 // ---------------------------------------------------------------------------
 // Existing resource references
 // ---------------------------------------------------------------------------
@@ -45,6 +49,10 @@ resource storageAccount 'Microsoft.Storage/storageAccounts@2022-09-01' existing 
 
 resource openai 'Microsoft.CognitiveServices/accounts@2023-05-01' existing = {
   name: openaiName
+}
+
+resource functionApp 'Microsoft.Web/sites@2022-03-01' existing = {
+  name: functionAppName
 }
 
 // ---------------------------------------------------------------------------
@@ -90,6 +98,23 @@ resource funcOpenaiUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   properties: {
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908') // Cognitive Services User
     principalId: functionAppPrincipalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Logic App: Website Contributor on Function App
+// Required for the azureFunctions service provider to invoke functions using
+// the Logic App managed identity (replaces host-key / FUNCTION_APP_KEY approach).
+// ---------------------------------------------------------------------------
+
+resource logicAppFuncContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(logicAppResourceId, functionApp.id, 'website-contributor')
+  scope: functionApp
+  properties: {
+    // Website Contributor
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'de139f84-1756-47ae-9be6-808fbbe84772')
+    principalId: logicAppPrincipalId
     principalType: 'ServicePrincipal'
   }
 }
