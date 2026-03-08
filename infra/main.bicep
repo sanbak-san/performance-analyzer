@@ -143,6 +143,34 @@ resource apim 'Microsoft.ApiManagement/service@2021-08-01' = {
   }
 }
 
+// Wire APIM to Application Insights: logger (credentials) + diagnostics (sampling policy)
+resource apimLogger 'Microsoft.ApiManagement/service/loggers@2021-08-01' = {
+  parent: apim
+  name: 'appinsights-logger'
+  properties: {
+    loggerType: 'applicationInsights'
+    description: 'Application Insights logger for distributed tracing'
+    credentials: {
+      instrumentationKey: appInsights.properties.InstrumentationKey
+    }
+    isBuffered: true
+    resourceId: appInsights.id
+  }
+}
+
+resource apimDiagnostics 'Microsoft.ApiManagement/service/diagnostics@2021-08-01' = {
+  parent: apim
+  name: 'applicationinsights'
+  properties: {
+    alwaysLog: 'allErrors'
+    loggerId: apimLogger.id
+    sampling: {
+      samplingType: 'fixed'
+      percentage: 100
+    }
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Azure OpenAI — S0 (pay-per-token; suitable for light personal use)
 // ---------------------------------------------------------------------------
