@@ -1,0 +1,396 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" version="24.7.5" type="device">
+  <diagram id="perf-analyzer-arch" name="Architecture">
+    <mxGraphModel dx="1500" dy="960" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1750" pageHeight="1060" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="Performance Analyzer  Azure Architecture (3 repos)"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=20;fontStyle=1;"
+          vertex="1" parent="1">
+          <mxGeometry x="200" y="12" width="1350" height="35" as="geometry" />
+        </mxCell>
+
+        <!--  External: Client  -->
+        <mxCell id="client-box" value=""
+          style="rounded=1;fillColor=#f5f5f5;strokeColor=#bdbdbd;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="30" y="62" width="135" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="client-icon" value=""
+          style="shape=mxgraph.azure2.general.user;sketch=0;html=1;pointerEvents=0;fillColor=#444444;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="68" y="74" width="50" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="client-lbl" value="&lt;b&gt;API Client&lt;/b&gt;&lt;br&gt;Postman / caller"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="30" y="124" width="135" height="44" as="geometry" />
+        </mxCell>
+
+        <!--  External: Timer  -->
+        <mxCell id="timer-box" value=""
+          style="rounded=1;fillColor=#f5f5f5;strokeColor=#bdbdbd;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="1580" y="62" width="140" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="timer-icon" value=""
+          style="image;aspect=fixed;html=1;pointerEvents=0;align=center;image=img/lib/azure2/general/Scheduler.svg;"
+          vertex="1" parent="1">
+          <mxGeometry x="1622" y="71" width="56" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="timer-lbl" value="&lt;b&gt;Timer Trigger&lt;/b&gt;&lt;br&gt;every hour (CRON)"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="1580" y="124" width="140" height="44" as="geometry" />
+        </mxCell>
+
+        <!--  APIM (shared)  -->
+        <mxCell id="apim-box" value=""
+          style="rounded=1;fillColor=#dbeeff;strokeColor=#0078d4;strokeWidth=2;"
+          vertex="1" parent="1">
+          <mxGeometry x="478" y="45" width="310" height="155" as="geometry" />
+        </mxCell>
+        <mxCell id="apim-badge" value="azure-shared-infra"
+          style="text;html=1;strokeColor=#0078d4;fillColor=#0078d4;fontColor=#ffffff;align=center;fontSize=10;rounded=1;arcSize=50;"
+          vertex="1" parent="1">
+          <mxGeometry x="555" y="47" width="156" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="apim-icon" value=""
+          style="image;aspect=fixed;html=1;pointerEvents=0;align=center;image=img/lib/azure2/app_services/API_Management_Services.svg;"
+          vertex="1" parent="1">
+          <mxGeometry x="604" y="68" width="56" height="52" as="geometry" />
+        </mxCell>
+        <mxCell id="apim-lbl" value="&lt;b&gt;Azure API Management&lt;/b&gt;&lt;br&gt;paai-apim-dev  Developer tier&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;POST /collectlogic    POST /transform&lt;br&gt;subscription key auth  App Insights logger&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="478" y="120" width="310" height="76" as="geometry" />
+        </mxCell>
+
+        <!--  apim-data-collector zone  -->
+        <mxCell id="dc-bg" value=""
+          style="rounded=1;fillColor=#fff8ec;strokeColor=#d6a800;strokeWidth=2;dashed=1;dashPattern=8 4;arcSize=2;"
+          vertex="1" parent="1">
+          <mxGeometry x="15" y="215" width="820" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="dc-hdr" value="apim-data-collector"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=12;fontStyle=3;fontColor=#a06800;"
+          vertex="1" parent="1">
+          <mxGeometry x="22" y="220" width="220" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- Logic App Standard (data-collector) -->
+        <mxCell id="la-box" value=""
+          style="rounded=1;fillColor=#ffffff;strokeColor=#d6a800;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="40" y="242" width="200" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="la-icon" value=""
+          style="shape=mxgraph.azure2.logic_apps;sketch=0;html=1;pointerEvents=0;dashed=0;fillColor=#0078d4;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="90" y="257" width="50" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="la-lbl" value="&lt;b&gt;Logic App Standard&lt;/b&gt;&lt;br&gt;paai-logic-dev  WS1 plan&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;workflow: collect-and-transform&lt;br&gt;stateful  system-assigned identity&lt;br&gt;Azure Files content share&lt;br&gt;calls /api/transform (func key)&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="40" y="311" width="200" height="132" as="geometry" />
+        </mxCell>
+
+        <!-- Function App: transform (data-collector) -->
+        <mxCell id="ft-box" value=""
+          style="rounded=1;fillColor=#ffffff;strokeColor=#d6a800;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="268" y="242" width="225" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="ft-icon" value=""
+          style="shape=mxgraph.azure2.function_apps;sketch=0;html=1;pointerEvents=0;dashed=0;fillColor=#0078d4;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="343" y="257" width="50" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="ft-lbl" value="&lt;b&gt;Function: transform&lt;/b&gt;&lt;br&gt;paai-func-collect-dev  Y1&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;HTTP trigger  authLevel: function&lt;br&gt;normalise + store collected JSON&lt;br&gt;Python ~4  system-assigned identity&lt;br&gt;writes to blob: collected-data&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="268" y="311" width="225" height="132" as="geometry" />
+        </mxCell>
+
+        <!-- blob: collected-data (data-collector) -->
+        <mxCell id="blob-collect-box" value=""
+          style="rounded=1;fillColor=#fff8ec;strokeColor=#d6a800;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="520" y="242" width="295" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="blob-collect-icon" value=""
+          style="shape=mxgraph.azure2.blob_storage;sketch=0;html=1;pointerEvents=0;fillColor=#0078d4;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="524" y="260" width="36" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="blob-collect-lbl" value="container: &lt;b&gt;collected-data&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;normalised JSON payloads&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=11;verticalAlign=middle;"
+          vertex="1" parent="1">
+          <mxGeometry x="564" y="252" width="245" height="60" as="geometry" />
+        </mxCell>
+
+        <!--  performance-analyzer zone  -->
+        <mxCell id="pa-bg" value=""
+          style="rounded=1;fillColor=#f4fff5;strokeColor=#82b366;strokeWidth=2;dashed=1;dashPattern=8 4;arcSize=2;"
+          vertex="1" parent="1">
+          <mxGeometry x="860" y="215" width="660" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="pa-hdr" value="performance-analyzer"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=12;fontStyle=3;fontColor=#2d7a3a;"
+          vertex="1" parent="1">
+          <mxGeometry x="867" y="220" width="220" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- Function App: analyze (performance-analyzer) -->
+        <mxCell id="fa-box" value=""
+          style="rounded=1;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="880" y="242" width="255" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="fa-icon" value=""
+          style="shape=mxgraph.azure2.function_apps;sketch=0;html=1;pointerEvents=0;dashed=0;fillColor=#0078d4;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="975" y="257" width="50" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="fa-lbl" value="&lt;b&gt;Function: analyze_apim_performance&lt;/b&gt;&lt;br&gt;paai-func-analyze-dev  Y1&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;timer trigger  NCRONTAB 0 * * * *&lt;br&gt;queries Log Analytics (KQL)&lt;br&gt;calls Azure OpenAI GPT-4o-mini&lt;br&gt;writes report to blob: analysis&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="880" y="311" width="255" height="132" as="geometry" />
+        </mxCell>
+
+        <!-- Azure OpenAI (performance-analyzer) -->
+        <mxCell id="oai-box" value=""
+          style="rounded=1;fillColor=#ffffff;strokeColor=#82b366;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="1163" y="242" width="220" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="oai-icon" value=""
+          style="image;aspect=fixed;html=1;pointerEvents=0;align=center;image=img/lib/azure2/ai_machine_learning/Azure_OpenAI.svg;"
+          vertex="1" parent="1">
+          <mxGeometry x="1228" y="257" width="57" height="57" as="geometry" />
+        </mxCell>
+        <mxCell id="oai-lbl" value="&lt;b&gt;Azure OpenAI&lt;/b&gt;&lt;br&gt;paai-openai-dev  S0&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;deployment: gpt-4o-mini&lt;br&gt;GlobalStandard  10K TPM&lt;br&gt;managed identity (AAD) auth&lt;br&gt;customSubDomainName required&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="1163" y="311" width="220" height="132" as="geometry" />
+        </mxCell>
+
+        <!-- blob: analysis (performance-analyzer) -->
+        <mxCell id="blob-analysis-box" value="&lt;b&gt;Blob: analysis&lt;/b&gt;&lt;br/&gt;Storage Container (paaistsdev)" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;strokeWidth=1.5;html=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="880" y="375" width="295" height="80" as="geometry" />
+        </mxCell>
+
+        <!--  azure-shared-infra zone  -->
+        <mxCell id="shared-bg" value=""
+          style="rounded=1;fillColor=#edf5ff;strokeColor=#0078d4;strokeWidth=2;dashed=1;dashPattern=8 4;arcSize=2;"
+          vertex="1" parent="1">
+          <mxGeometry x="15" y="490" width="1565" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="shared-hdr" value="azure-shared-infra"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=12;fontStyle=3;fontColor=#0055a0;"
+          vertex="1" parent="1">
+          <mxGeometry x="22" y="494" width="220" height="20" as="geometry" />
+        </mxCell>
+
+        <!-- Log Analytics Workspace -->
+        <mxCell id="law-box" value=""
+          style="rounded=1;fillColor=#ffffff;strokeColor=#0078d4;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="40" y="516" width="218" height="228" as="geometry" />
+        </mxCell>
+        <mxCell id="law-icon" value=""
+          style="shape=mxgraph.azure2.log_analytics_workspaces;sketch=0;html=1;pointerEvents=0;dashed=0;fillColor=#0078d4;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="99" y="531" width="50" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="law-lbl" value="&lt;b&gt;Log Analytics Workspace&lt;/b&gt;&lt;br&gt;paai-law-dev&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;PerGB2018  30-day retention&lt;br&gt;receives APIM traces via App Insights&lt;br&gt;queried by analyze function (KQL)&lt;br&gt;tables: requests, dependencies, traces&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="40" y="585" width="218" height="155" as="geometry" />
+        </mxCell>
+
+        <!-- Application Insights -->
+        <mxCell id="appi-box" value=""
+          style="rounded=1;fillColor=#ffffff;strokeColor=#0078d4;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="292" y="516" width="218" height="228" as="geometry" />
+        </mxCell>
+        <mxCell id="appi-icon" value=""
+          style="shape=mxgraph.azure2.application_insights;sketch=0;html=1;pointerEvents=0;dashed=0;fillColor=#0078d4;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="351" y="531" width="50" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="appi-lbl" value="&lt;b&gt;Application Insights&lt;/b&gt;&lt;br&gt;paai-appi-dev&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;workspace-based (linked to LAW)&lt;br&gt;APIM logger writes here&lt;br&gt;connection string on all compute&lt;br&gt;instrumentation key on APIM logger&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="292" y="585" width="218" height="155" as="geometry" />
+        </mxCell>
+
+        <!-- Storage Account -->
+        <mxCell id="st-box" value=""
+          style="rounded=1;fillColor=#ffffff;strokeColor=#0078d4;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="546" y="516" width="255" height="228" as="geometry" />
+        </mxCell>
+        <mxCell id="st-icon" value=""
+          style="shape=mxgraph.azure2.storage_accounts;sketch=0;html=1;pointerEvents=0;dashed=0;fillColor=#0078d4;strokeColor=none;align=center;outlineConnect=0;"
+          vertex="1" parent="1">
+          <mxGeometry x="601" y="531" width="50" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="st-lbl" value="&lt;b&gt;Storage Account&lt;/b&gt;&lt;br&gt;paaistsdev  Standard_LRS&lt;br&gt;&lt;font color=&quot;#555555&quot;&gt;Logic App Azure Files content share&lt;br&gt;Functions runtime state (AzureWebJobsStorage)&lt;br&gt;blob containers owned by solution repos&lt;/font&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;verticalAlign=top;"
+          vertex="1" parent="1">
+          <mxGeometry x="546" y="585" width="255" height="105" as="geometry" />
+        </mxCell>
+        <!-- owned containers labels inside storage -->
+        <mxCell id="st-ct1" value="&lt;b&gt;collected-data&lt;/b&gt;  apim-data-collector"
+          style="text;html=1;strokeColor=#d6a800;fillColor=#fff8ec;rounded=1;align=left;fontSize=10;verticalAlign=middle;"
+          vertex="1" parent="1">
+          <mxGeometry x="552" y="696" width="243" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="st-ct2" value="&lt;b&gt;analysis&lt;/b&gt;  performance-analyzer"
+          style="text;html=1;strokeColor=#82b366;fillColor=#d5e8d4;rounded=1;align=left;fontSize=10;verticalAlign=middle;"
+          vertex="1" parent="1">
+          <mxGeometry x="552" y="722" width="243" height="22" as="geometry" />
+        </mxCell>
+
+        <!--  Edges  -->
+
+        <!-- Client  APIM -->
+        <mxCell id="e-client-apim" value="HTTP POST"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="client-box" target="apim-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Timer  Func:analyze -->
+        <mxCell id="e-timer-fa" value="hourly CRON"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;dashed=1;dashPattern=6 3;endArrow=block;endFill=1;"
+          edge="1" source="timer-box" target="fa-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- APIM  Logic App -->
+        <mxCell id="e-apim-la" value="POST /collectlogic"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="apim-box" target="la-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- APIM  Func:transform -->
+        <mxCell id="e-apim-ft" value="POST /transform"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="apim-box" target="ft-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Logic App  Func:transform -->
+        <mxCell id="e-la-ft" value="HTTP /api/transform"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="la-box" target="ft-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Func:transform  collected-data blob -->
+        <mxCell id="e-ft-blob-collect" value="write JSON (managed identity)"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="ft-box" target="blob-collect-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Func:analyze  Log Analytics -->
+        <mxCell id="e-fa-law" value="KQL query (managed identity)"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="fa-box" target="law-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Func:analyze  OpenAI -->
+        <mxCell id="e-fa-oai" value="GPT-4o-mini completion"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="fa-box" target="oai-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Func:analyze  analysis blob -->
+        <mxCell id="e-fa-blob-analysis" value="write report (managed identity)"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;endArrow=block;endFill=1;"
+          edge="1" source="fa-box" target="st-ct2" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- APIM  App Insights (telemetry) -->
+        <mxCell id="e-apim-appi" value="distributed traces (App Insights logger)"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;strokeColor=#888888;dashed=1;dashPattern=6 3;endArrow=open;endFill=0;"
+          edge="1" source="apim-box" target="appi-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- App Insights  Log Analytics -->
+        <mxCell id="e-appi-law" value="feeds workspace"
+          style="edgeStyle=orthogonalEdgeStyle;html=1;fontSize=11;strokeColor=#888888;dashed=1;dashPattern=6 3;endArrow=open;endFill=0;"
+          edge="1" source="appi-box" target="law-box" parent="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!--  Legend  -->
+        <mxCell id="legend-bg" value=""
+          style="rounded=1;fillColor=#fffde7;strokeColor=#d6b656;strokeWidth=1.5;"
+          vertex="1" parent="1">
+          <mxGeometry x="1295" y="490" width="285" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-title" value="&lt;b&gt;Legend  Repos&lt;/b&gt;"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=13;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="496" width="265" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-shared" value="azure-shared-infra (APIM, LAW, App Insights, Storage)"
+          style="rounded=1;fillColor=#dbeeff;strokeColor=#0078d4;strokeWidth=1.5;fontSize=10;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="524" width="265" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-dc" value="apim-data-collector (Logic App, Func:transform, API)"
+          style="rounded=1;fillColor=#fff8ec;strokeColor=#d6a800;strokeWidth=1.5;fontSize=10;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="561" width="265" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-pa" value="performance-analyzer (Func:analyze, OpenAI)"
+          style="rounded=1;fillColor=#f4fff5;strokeColor=#82b366;strokeWidth=1.5;fontSize=10;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="598" width="265" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-ext" value="External / trigger"
+          style="rounded=1;fillColor=#f5f5f5;strokeColor=#bdbdbd;strokeWidth=1.5;fontSize=10;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="635" width="265" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-e1" value="  data / API call"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=11;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="675" width="265" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-e2" value="- -   telemetry / trigger"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=11;fontColor=#888888;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="698" width="265" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="leg-mi" value=" All compute: System-assigned MI (no secrets)"
+          style="text;html=1;strokeColor=none;fillColor=none;align=left;fontSize=10;fontStyle=2;"
+          vertex="1" parent="1">
+          <mxGeometry x="1305" y="722" width="265" height="38" as="geometry" />
+        </mxCell>
+
+        <!-- Deploy order note -->
+        <mxCell id="deploy-note" value="&lt;b&gt;Deploy order:&lt;/b&gt; 1. azure-shared-infra  2. apim-data-collector  3. performance-analyzer"
+          style="text;html=1;strokeColor=#aaaaaa;fillColor=#f9f9f9;align=center;fontSize=11;rounded=1;"
+          vertex="1" parent="1">
+          <mxGeometry x="15" y="790" width="820" height="28" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,32 @@
+{
+  "report": "# Azure Integration Architecture Performance Analysis Report\n\n## 1. Key Findings and Hotspots\n- **Performance Hotspot**: \n  The **`analyze_apim_performance`** operation is significantly slow, with an **average duration of 24,810 ms (approximately 24.8 seconds)** for the single recorded instance. This operation is expected to perform analytical tasks; however, its unusually long duration raises concerns about its efficiency.\n  \n- **Other Requests**: \n    - The only other requests logged such as `GET /s3cmd.ini`, `GET /.git/config`, and `GET /.env` show average durations of **0.2715 ms**, **0.2367 ms**, and **0.2121 ms** respectively, indicating that these static content requests are performing well.\n\n## 2. Error Patterns and Their Likely Root Causes\n- Errors logged show various **404 NOT FOUND** response codes occurring at **16:00, 16:05, and 16:30** with **1 count each time**. \n- The error is associated with the exception type **`OperationNotFound`** and the outer message indicates **\u201cUnable to match incoming request to an operation.\u201d** \n- This likely indicates that there are incoming requests for which no routes have been defined in the Azure API Management, possibly due to misconfigured endpoints or misroutes in the Logic App to the Function App.\n\n## 3. Latency Breakdown\n- **`analyze_apim_performance`**: \n    - **p50 (Median)**: Currently, only one measurement exists, so it cannot be stated decisively.\n    - **p95 (95th Percentile Estimate)**: Based on the average, the max reported usage time could suggest that future instances will not greatly exceed this duration leading to a similar p95 estimate.\n\n## 4. Implementation-Specific Improvement Suggestions\n- **Optimize Logic App Workflow**:\n    - Step 1 (\u201creceive HTTP POST\u201d) could potentially be optimized to include validation directly in the Logic App to prevent unnecessary calls to the Function App if basic payload rules are not met.\n\n- **Run Operations in Parallel**:\n    - Consider handling multiple requests in parallel where possible. If several transformations can be happening concurrently instead of sequentially (e.g., batch processing of different payloads), this will significantly reduce overall processing duration.\n\n- **Function App Cold Start Mitigation**:\n    - Cold starts in the Consumption plan can be mitigated by implementing an application warm-up strategy or switching to a premium plan, which reduces cold start latency.\n\n- **APIM Policy Optimizations**:\n    - Implement **caching policies** for static content and frequent requests to expedite response times.\n    - Use **retry policies** for transient errors during calls to the Function App. \n    - Enhance timeout strategies in APIM to prevent timeouts from affecting user experiences.\n\n- **Blob Write Patterns**:\n    - Transitioning to a **batch write pattern** instead of individual writes could significantly reduce operational costs and improve performance. Collect multiple transformations in memory and write them to Blob Storage in a single action.\n\n- **Architecture Level Changes**:\n    - Consider utilizing Azure Durable Functions for maintaining state and enabling long-running operations that can be tracked over time for making the overall architecture more resilient and responsive.\n\n## 5. Prioritized Action List\n| Action                                | Priority | Estimated Effort (Low/Medium/High) |\n|---------------------------------------|----------|-------------------------------------|\n| Optimize Logic App workflow           | Medium   | Medium                              |\n| Run Operations in parallel            | High     | Medium                              |\n| Function App cold start mitigation    | High     | High                                |\n| APIM caching and retry policies       | High     | Medium                              |\n| Transition to batch blob writes       | Medium   | Medium                              |\n| Review API routing and endpoints      | High     | Low                                 |\n| Consider migration to Premium Plan     | Low      | Medium                              |\n\nThis report provides a structured overview of the current performance metrics and offers a detailed plan for enhancements, focusing on tangible benefits to system efficiency and reliability.",
+  "generatedAt": "2026-03-08T17:00:22.941308+00:00",
+  "timespanHours": 1,
+  "tablesQueried": [
+    "requests",
+    "exceptions",
+    "customMetrics"
+  ],
+  "selectedQueries": [
+    {
+      "label": "Request Duration Analysis",
+      "kql": "requests | summarize avg(duration), count() by name | order by avg_duration desc"
+    },
+    {
+      "label": "Error Rate Over Time",
+      "kql": "requests | where success == \"False\" | summarize count() by bin(timestamp, 5m), resultCode"
+    },
+    {
+      "label": "Detailed Exception Analysis",
+      "kql": "exceptions | summarize count() by type, outerMessage, bin(timestamp, 5m) | order by count_ desc"
+    },
+    {
+      "label": "Job Execution Metrics",
+      "kql": "customMetrics | where name == \"Job Execution Duration\" or name == \"Job Execution Delay\" | summarize avg(value) by name, bin(timestamp, 5m) | order by timestamp desc"
+    },
+    {
+      "label": "Overall Success Rate Metrics",
+      "kql": "customMetrics | where name startswith \"analyze_apim_performance\" | summarize avg(value) by name | order by avg_value desc"
+    }
+  ]
+}
