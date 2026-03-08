@@ -19,8 +19,12 @@ param logicAppTriggerNamedValue string
 @description('Base URL of the Function App (e.g. https://<funcName>.azurewebsites.net). The /api/transform path is appended by the operation policy.')
 param functionAppBaseUrl string
 
-@description('Display name / key of the APIM named value that stores the Function App host key. Updated by the deploy script after deployment.')
-param functionAppKeyNamedValue string
+@description('The Function App default host key. Resolved at deploy time via listKeys() and injected directly into the APIM named value.')
+@secure()
+param functionHostKey string
+
+// Fixed identifier used for both the APIM named value name and the policy {{...}} reference.
+var functionAppKeyNamedValueName = 'function-app-host-key'
 
 // ---------------------------------------------------------------------------
 // Named value: Logic App trigger URL (secret, updated post-deployment)
@@ -38,15 +42,15 @@ resource logicAppTriggerUrl 'Microsoft.ApiManagement/service/namedValues@2021-08
 }
 
 // ---------------------------------------------------------------------------
-// Named value: Function App host key (secret, updated post-deployment)
+// Named value: Function App host key (secret, set at deploy time via listKeys())
 // ---------------------------------------------------------------------------
 
 resource functionAppKey 'Microsoft.ApiManagement/service/namedValues@2021-08-01' = {
-  name: '${apimName}/${functionAppKeyNamedValue}'
+  name: '${apimName}/${functionAppKeyNamedValueName}'
   properties: {
-    displayName: functionAppKeyNamedValue
-    // Placeholder replaced by the deploy script after the Function App host key is retrieved.
-    value: 'placeholder-updated-post-deploy'
+    displayName: functionAppKeyNamedValueName
+    // Value resolved at deploy time via listKeys() on the Function App host resource — no post-deployment scripting needed.
+    value: functionHostKey
     secret: true
   }
 }
@@ -165,6 +169,6 @@ resource transformOpPolicy 'Microsoft.ApiManagement/service/apis/operations/poli
   name: 'policy'
   properties: {
     format: 'rawxml'
-    value: '<policies><inbound><base /><set-backend-service base-url="${functionAppBaseUrl}" /><rewrite-uri template="/api/transform" /><set-header name="x-functions-key" exists-action="override"><value>{{${functionAppKeyNamedValue}}}</value></set-header></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /><set-status code="502" reason="Function App call failed" /></on-error></policies>'
+    value: '<policies><inbound><base /><set-backend-service base-url="${functionAppBaseUrl}" /><rewrite-uri template="/api/transform" /><set-header name="x-functions-key" exists-action="override"><value>{{${functionAppKeyNamedValueName}}}</value></set-header></inbound><backend><base /></backend><outbound><base /></outbound><on-error><base /><set-status code="502" reason="Function App call failed" /></on-error></policies>'
   }
 }

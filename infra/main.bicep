@@ -57,12 +57,12 @@ param storageAccountName string = 'paaistsdev'
 // Variables — all resource names follow the convention: <prefix>-<service>-<env>
 // ---------------------------------------------------------------------------
 
-var apimName     = '${prefix}-apim-${env}'
-var appiName     = '${prefix}-appi-${env}'
-var lawName      = '${prefix}-law-${env}'
-var funcName     = '${prefix}-func-${env}'
+var apimName = '${prefix}-apim-${env}'
+var appiName = '${prefix}-appi-${env}'
+var lawName = '${prefix}-law-${env}'
+var funcName = '${prefix}-func-${env}'
 var funcPlanName = '${prefix}-func-plan-${env}'
-var openaiName   = '${prefix}-openai-${env}'
+var openaiName = '${prefix}-openai-${env}'
 var logicAppName = '${prefix}-logic-${env}'
 
 // Base URL of the Function App — the /api/transform path is appended where needed
@@ -198,7 +198,7 @@ resource funcPlan 'Microsoft.Web/serverfarms@2022-03-01' = {
   }
   kind: 'linux'
   properties: {
-    reserved: true  // Required for Linux-based plans
+    reserved: true // Required for Linux-based plans
   }
 }
 
@@ -209,7 +209,7 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
   identity: { type: 'SystemAssigned' }
   properties: {
     httpsOnly: true
-    reserved: true  // Required for Linux
+    reserved: true // Required for Linux
     serverFarmId: funcPlan.id
     siteConfig: {
       linuxFxVersion: 'Python|3.11'
@@ -218,29 +218,34 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
 
         // Log Analytics workspace ID — queried by the analyzer function
-        { name: 'LOG_ANALYTICS_WORKSPACE_ID',     value: logAnalytics.properties.customerId }
+        { name: 'LOG_ANALYTICS_WORKSPACE_ID', value: logAnalytics.properties.customerId }
 
         // Azure OpenAI — managed identity auth; no key required
-        { name: 'AZURE_OPENAI_ENDPOINT',          value: openai.properties.endpoint }
-        { name: 'AZURE_OPENAI_DEPLOYMENT',        value: openaiDeploymentName }
+        { name: 'AZURE_OPENAI_ENDPOINT', value: openai.properties.endpoint }
+        { name: 'AZURE_OPENAI_DEPLOYMENT', value: openaiDeploymentName }
 
         // Function runtime
-        { name: 'FUNCTIONS_EXTENSION_VERSION',    value: '~4' }
-        { name: 'FUNCTIONS_WORKER_RUNTIME',       value: 'python' }
+        { name: 'FUNCTIONS_EXTENSION_VERSION', value: '~4' }
+        { name: 'FUNCTIONS_WORKER_RUNTIME', value: 'python' }
 
         // Storage — key-based for Functions runtime internals (queues, leases, timers)
-        { name: 'AzureWebJobsStorage',            value: storageConnectionString }
+        { name: 'AzureWebJobsStorage', value: storageConnectionString }
 
         // Storage — blob endpoint URL used by transform function (managed identity writes)
-        { name: 'STORAGE_ACCOUNT_URL',            value: storageAccount.properties.primaryEndpoints.blob }
+        { name: 'STORAGE_ACCOUNT_URL', value: storageAccount.properties.primaryEndpoints.blob }
 
         // Remote build: triggers Oryx pip install on zip deploy (required for Python on Linux)
         { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'true' }
-        { name: 'ENABLE_ORYX_BUILD',              value: 'true' }
+        { name: 'ENABLE_ORYX_BUILD', value: 'true' }
       ]
     }
   }
 }
+
+// Retrieve the Function App default host key using listKeys() — ARM evaluates this after
+// the Function App is created. The key is passed directly to the APIM named value and the
+// Logic App app setting at deploy time, removing the need for post-deployment scripting.
+var funcHostKey = listKeys(resourceId('Microsoft.Web/sites/host', funcName, 'default'), '2022-03-01').functionKeys.default
 
 // ---------------------------------------------------------------------------
 // Azure OpenAI — model deployment (automated; no manual portal step required)
@@ -251,7 +256,7 @@ resource openaiModelDeployment 'Microsoft.CognitiveServices/accounts/deployments
   name: openaiDeploymentName
   sku: {
     name: 'GlobalStandard'
-    capacity: 10  // TPM capacity in thousands (10K tokens/min)
+    capacity: 10 // TPM capacity in thousands (10K tokens/min)
   }
   properties: {
     model: {
@@ -272,9 +277,11 @@ module logicApp 'modules/logicapp.bicep' = {
     location: location
     logicAppName: logicAppName
     functionAppTransformUrl: '${functionAppBaseUrl}/api/transform'
+    functionHostKey: funcHostKey
     storageConnectionString: storageConnectionString
     appInsightsConnectionString: appInsights.properties.ConnectionString
   }
+  dependsOn: [functionApp, apim]
 }
 
 // ---------------------------------------------------------------------------
@@ -286,7 +293,7 @@ module apimApi 'modules/apim-api.bicep' = {
   params: {
     apimName: apimName
     logicAppTriggerNamedValue: logicAppTriggerNamedValue
-    functionAppKeyNamedValue: 'function-app-host-key'
+    functionHostKey: funcHostKey
     functionAppBaseUrl: functionAppBaseUrl
   }
   dependsOn: [apim, logicApp]

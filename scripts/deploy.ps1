@@ -39,37 +39,6 @@ Write-Host "==> Deployed: APIM=$apimName  LogicApp=$logicAppName  FuncApp=$funcN
 
 $subscriptionId = az account show --query id -o tsv
 
-# --- Post-deployment: retrieve Function App host key and push to Logic App app settings ---
-# The workflow calls the Function App /api/transform with authLevel:function.
-# The host key is passed as the x-functions-key header, read via @appsetting('FUNCTION_APP_KEY').
-Write-Host "==> Retrieving Function App host key..."
-$funcKeys = az rest `
-    --method post `
-    --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.Web/sites/${funcName}/host/default/listKeys?api-version=2022-03-01" `
-    --output json --only-show-errors | ConvertFrom-Json
-$funcHostKey = $funcKeys.functionKeys.default
-if (-not $funcHostKey) { throw "Failed to retrieve Function App host key." }
-az webapp config appsettings set `
-    --resource-group $ResourceGroup `
-    --name $logicAppName `
-    --settings "FUNCTION_APP_KEY=$funcHostKey" `
-    --only-show-errors | Out-Null
-Write-Host "==> FUNCTION_APP_KEY set on Logic App."
-
-# Also push the function host key to the APIM named value so the /transform operation policy
-# can inject it as the x-functions-key header.
-Write-Host "==> Updating APIM named value 'function-app-host-key'..."
-$nvFuncKeyFile = Join-Path ([System.IO.Path]::GetTempPath()) "apim-nv-funckey.json"
-@{ properties = @{ displayName = "function-app-host-key"; value = $funcHostKey; secret = $true } } `
-    | ConvertTo-Json | Set-Content $nvFuncKeyFile -Encoding UTF8
-az rest --method put `
-    --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.ApiManagement/service/${apimName}/namedValues/function-app-host-key?api-version=2021-08-01" `
-    --body "@$nvFuncKeyFile" `
-    --headers "Content-Type=application/json" `
-    --only-show-errors | Out-Null
-Remove-Item $nvFuncKeyFile -Force
-Write-Host "==> APIM function-app-host-key updated."
-
 # --- Post-deployment: deploy Logic App workflow files to Azure Files share ---
 # Logic App Standard (WS1 plan) reads workflow definitions, connections.json and
 # parameters.json from the Azure Files share (WEBSITE_CONTENTSHARE), NOT from
@@ -147,8 +116,7 @@ Write-Host "==> Logic App trigger URL retrieved."
 # az rest reads the value verbatim from disk — no shell escaping involved at all.
 Write-Host "==> Updating APIM named value 'logicapp-collect-trigger-url'..."
 $nvBodyFile = Join-Path ([System.IO.Path]::GetTempPath()) "apim-nv-update.json"
-@{ properties = @{ displayName = "logicapp-collect-trigger-url"; value = $triggerUrl; secret = $true } } `
-    | ConvertTo-Json | Set-Content $nvBodyFile -Encoding UTF8
+[System.IO.File]::WriteAllText($nvBodyFile, (@{ properties = @{ displayName = "logicapp-collect-trigger-url"; value = $triggerUrl; secret = $true } } | ConvertTo-Json), [System.Text.UTF8Encoding]::new($false))
 az rest --method put `
     --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.ApiManagement/service/${apimName}/namedValues/logicapp-collect-trigger-url?api-version=2021-08-01" `
     --body "@$nvBodyFile" `
@@ -178,7 +146,7 @@ if (Test-Path $envFile) {
         if ($var.key -eq "apimGatewayUrl") { $var.value = $apimGatewayUrl }
         if ($var.key -eq "subscriptionKey") { $var.value = $subscriptionKey; $var.type = "default" }
     }
-    $postmanEnv | ConvertTo-Json -Depth 10 | Set-Content $envFile -Encoding UTF8
+    [System.IO.File]::WriteAllText($envFile, ($postmanEnv | ConvertTo-Json -Depth 10), [System.Text.UTF8Encoding]::new($false))
     Write-Host "==> Postman environment updated: $envFile"
 }
 

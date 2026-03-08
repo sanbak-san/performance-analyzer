@@ -24,6 +24,10 @@ param storageConnectionString string
 @description('Application Insights connection string for distributed tracing of workflow executions.')
 param appInsightsConnectionString string
 
+@description('Function App default host key — resolved at deploy time via listKeys(). Used as x-functions-key in the workflow HTTP action.')
+@secure()
+param functionHostKey string
+
 // Logic App Standard requires a dedicated Workflow Standard App Service Plan
 var planName = '${logicAppName}-plan'
 
@@ -67,8 +71,8 @@ resource logicApp 'Microsoft.Web/sites@2022-09-01' = {
         { name: 'WORKFLOWS_LOCATION_NAME',                      value: location }
         // Function App transform URL — referenced in workflow.json via @appsetting('FUNCTION_APP_TRANSFORM_URL')
         { name: 'FUNCTION_APP_TRANSFORM_URL',                   value: functionAppTransformUrl }
-        // Function App host key — set post-deployment by deploy.ps1; used as x-functions-key header in workflow.json
-        { name: 'FUNCTION_APP_KEY',                             value: 'placeholder-updated-post-deploy' }
+        // Function App host key — resolved at deploy time via listKeys(); used as x-functions-key header in workflow.json
+        { name: 'FUNCTION_APP_KEY',                             value: functionHostKey }
       ]
     }
   }
