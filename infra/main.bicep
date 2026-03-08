@@ -196,19 +196,23 @@ resource funcPlan 'Microsoft.Web/serverfarms@2022-03-01' = {
     name: 'Y1'
     tier: 'Dynamic'
   }
-  kind: 'functionapp'
+  kind: 'linux'
+  properties: {
+    reserved: true  // Required for Linux-based plans
+  }
 }
 
 resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
   name: funcName
   location: location
-  kind: 'functionapp'
+  kind: 'functionapp,linux'
   identity: { type: 'SystemAssigned' }
   properties: {
     httpsOnly: true
+    reserved: true  // Required for Linux
     serverFarmId: funcPlan.id
     siteConfig: {
-      pythonVersion: '3.11'
+      linuxFxVersion: 'Python|3.11'
       appSettings: [
         // Observability
         { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
@@ -267,7 +271,7 @@ module logicApp 'modules/logicapp.bicep' = {
   params: {
     location: location
     logicAppName: logicAppName
-    functionAppResourceId: functionApp.id
+    functionAppTransformUrl: '${functionAppBaseUrl}/api/transform'
     storageConnectionString: storageConnectionString
     appInsightsConnectionString: appInsights.properties.ConnectionString
   }

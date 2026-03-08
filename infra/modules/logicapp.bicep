@@ -14,8 +14,8 @@ param location string
 @description('Name of the Logic App Standard site resource.')
 param logicAppName string
 
-@description('Resource ID of the Function App. Referenced in connections.json via @appsetting(\'FUNCTION_APP_RESOURCE_ID\') so the azureFunctions service provider can locate the function app.')
-param functionAppResourceId string
+@description('Full URL of the Function App transform endpoint (e.g. https://<funcName>.azurewebsites.net/api/transform).')
+param functionAppTransformUrl string
 
 @description('Storage account connection string used by the Logic App Standard runtime for state, leases, and content share.')
 @secure()
@@ -65,9 +65,10 @@ resource logicApp 'Microsoft.Web/sites@2022-09-01' = {
         { name: 'WORKFLOWS_SUBSCRIPTION_ID',                    value: subscription().subscriptionId }
         { name: 'WORKFLOWS_RESOURCE_GROUP_NAME',                value: resourceGroup().name }
         { name: 'WORKFLOWS_LOCATION_NAME',                      value: location }
-        // Function App resource ID — referenced in connections.json via @appsetting('FUNCTION_APP_RESOURCE_ID')
-        // The azureFunctions service provider uses managed identity; no host key required.
-        { name: 'FUNCTION_APP_RESOURCE_ID',                     value: functionAppResourceId }
+        // Function App transform URL — referenced in workflow.json via @appsetting('FUNCTION_APP_TRANSFORM_URL')
+        { name: 'FUNCTION_APP_TRANSFORM_URL',                   value: functionAppTransformUrl }
+        // Function App host key — set post-deployment by deploy.ps1; used as x-functions-key header in workflow.json
+        { name: 'FUNCTION_APP_KEY',                             value: 'placeholder-updated-post-deploy' }
       ]
     }
   }

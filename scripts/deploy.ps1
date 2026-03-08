@@ -39,6 +39,23 @@ Write-Host "==> Deployed: APIM=$apimName  LogicApp=$logicAppName  FuncApp=$funcN
 
 $subscriptionId = az account show --query id -o tsv
 
+# --- Post-deployment: retrieve Function App host key and push to Logic App app settings ---
+# The workflow calls the Function App /api/transform with authLevel:function.
+# The host key is passed as the x-functions-key header, read via @appsetting('FUNCTION_APP_KEY').
+Write-Host "==> Retrieving Function App host key..."
+$funcKeys = az rest `
+    --method post `
+    --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.Web/sites/${funcName}/host/default/listKeys?api-version=2022-03-01" `
+    --output json --only-show-errors | ConvertFrom-Json
+$funcHostKey = $funcKeys.functionKeys.default
+if (-not $funcHostKey) { throw "Failed to retrieve Function App host key." }
+az webapp config appsettings set `
+    --resource-group $ResourceGroup `
+    --name $logicAppName `
+    --settings "FUNCTION_APP_KEY=$funcHostKey" `
+    --only-show-errors | Out-Null
+Write-Host "==> FUNCTION_APP_KEY set on Logic App."
+
 # --- Post-deployment: deploy Logic App workflow files to Azure Files share ---
 # Logic App Standard (WS1 plan) reads workflow definitions, connections.json and
 # parameters.json from the Azure Files share (WEBSITE_CONTENTSHARE), NOT from
@@ -55,25 +72,32 @@ $subscriptionId = az account show --query id -o tsv
 Write-Host "==> Deploying Logic App workflow files to Azure Files share..."
 $logicAppSrcPath = (Resolve-Path (Join-Path $PSScriptRoot "../src/logicapp")).Path
 
-$storageKey = az storage account keys list `
-    --account-name $storageAccountName `
-    --resource-group $ResourceGroup `
-    --query "[0].value" -o tsv `
-    --only-show-errors
-if ($LASTEXITCODE -ne 0 -or -not $storageKey) { throw "Failed to retrieve storage key for '$storageAccountName'." }
-
-# The share is named after the Logic App; the destination path is site/wwwroot inside it.
+# The share is named after the Logic App (WEBSITE_CONTENTSHARE). The share is mounted
+# at D:\home on the App Service, so D:\home\site\wwwroot maps to <share>/site/wwwroot.
+# Logic App Standard reads workflow files from <share>/site/wwwroot — confirmed via
+# the definition_href returned by the management API (/admin/vfs/site/wwwroot/...).
 az storage file upload-batch `
     --account-name $storageAccountName `
-    --account-key $storageKey `
-    --destination "${logicAppName}/site/wwwroot" `
+    --destination $logicAppName `
+    --destination-path "site/wwwroot" `
     --source $logicAppSrcPath `
+    --connection-string (az storage account show-connection-string --name $storageAccountName --resource-group $ResourceGroup --query connectionString -o tsv --only-show-errors) `
     --only-show-errors
 if ($LASTEXITCODE -ne 0) { throw "Failed to upload Logic App workflow files to Azure Files share." }
 
 Write-Host "==> Restarting Logic App to load the new workflow..."
 az logicapp restart --resource-group $ResourceGroup --name $logicAppName --only-show-errors | Out-Null
 Write-Host "==> Logic App workflow files deployed."
+
+# --- Post-deployment: publish Function App code (Python, Linux Consumption) ---
+# Uses Azure Functions Core Tools remote build (Oryx) — requires func CLI on PATH.
+Write-Host "==> Publishing Function App code..."
+$funcAppSrcPath = (Resolve-Path (Join-Path $PSScriptRoot "../src/functionapp")).Path
+Push-Location $funcAppSrcPath
+func azure functionapp publish $funcName --python 2>&1 | Tee-Object -Variable funcPublishOutput | Select-String -Pattern 'Deployment successful|ERROR|error' | ForEach-Object { Write-Host $_ }
+Pop-Location
+if ($LASTEXITCODE -ne 0) { throw "Function App publish failed (exit $LASTEXITCODE)." }
+Write-Host "==> Function App published."
 
 # --- Post-deployment: retrieve Logic App Standard HTTP trigger callback URL ---
 # Retry up to 10 times (5 min) — the workflow registration takes a moment after zip deploy + restart.
@@ -93,7 +117,8 @@ while (-not $triggerUrl -and $attempt -lt 10) {
             --output json `
             --only-show-errors 2>$null | ConvertFrom-Json
         if ($callbackResponse.value -and $callbackResponse.value -ne '') {
-            $triggerUrl = $callbackResponse.value
+            # listCallbackUrl omits the explicit :443 port; Logic App Standard requires it.
+            $triggerUrl = $callbackResponse.value -replace 'https://([^/:]+)/', 'https://$1:443/'
         }
     } catch { }
     $attempt++

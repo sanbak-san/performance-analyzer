@@ -1,14 +1,3 @@
 {
-  "serviceProviderConnections": {
-    "transform-function": {
-      "parameterValues": {
-        "functionAppId": "@appsetting('FUNCTION_APP_RESOURCE_ID')"
-      },
-      "serviceProvider": {
-        "id": "/serviceProviders/azureFunctions"
-      },
-      "displayName": "transform-function"
-    }
-  },
   "managedApiConnections": {}
 }

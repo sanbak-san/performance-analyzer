@@ -27,18 +27,16 @@
     },
     "actions": {
       "Transform_Payload": {
-        "type": "ServiceProvider",
+        "type": "Http",
         "runAfter": {},
         "inputs": {
-          "parameters": {
-            "functionName": "transform",
-            "requestBody": "@triggerBody()"
+          "method": "POST",
+          "uri": "@appsetting('FUNCTION_APP_TRANSFORM_URL')",
+          "headers": {
+            "Content-Type": "application/json",
+            "x-functions-key": "@appsetting('FUNCTION_APP_KEY')"
           },
-          "serviceProviderConfiguration": {
-            "connectionName": "transform-function",
-            "operationId": "callFunction",
-            "serviceProviderId": "/serviceProviders/azureFunctions"
-          }
+          "body": "@triggerBody()"
         }
       },
       "Check_Transform_Status": {
