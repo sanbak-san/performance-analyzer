@@ -1,0 +1,129 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {},
+    "triggers": {
+      "HTTP_Request": {
+        "type": "Request",
+        "kind": "Http",
+        "inputs": {
+          "schema": {
+            "type": "object",
+            "required": ["source", "payload"],
+            "properties": {
+              "source": {
+                "type": "string",
+                "description": "Identifier of the source system sending data"
+              },
+              "payload": {
+                "type": "object",
+                "description": "Raw data payload to be collected and transformed"
+              }
+            }
+          }
+        }
+      }
+    },
+    "actions": {
+      "Transform_Payload": {
+        "type": "Http",
+        "runAfter": {},
+        "inputs": {
+          "method": "POST",
+          "uri": "@appsetting('FUNCTION_APP_TRANSFORM_URL')",
+          "headers": {
+            "Content-Type": "application/json"
+          },
+          "body": "@triggerBody()"
+        }
+      },
+      "Check_Transform_Status": {
+        "type": "If",
+        "runAfter": {
+          "Transform_Payload": ["Succeeded"]
+        },
+        "expression": {
+          "and": [
+            {
+              "equals": ["@outputs('Transform_Payload')['statusCode']", 200]
+            }
+          ]
+        },
+        "actions": {
+          "Parse_Transform_Response": {
+            "type": "ParseJson",
+            "runAfter": {},
+            "inputs": {
+              "content": "@body('Transform_Payload')",
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": { "type": "string" },
+                  "payload": { "type": "object" },
+                  "processedAt": { "type": "string" },
+                  "version": { "type": "string" },
+                  "status": { "type": "string" },
+                  "blobPath": { "type": "string" }
+                }
+              }
+            }
+          },
+          "Return_Success": {
+            "type": "Response",
+            "kind": "Http",
+            "runAfter": {
+              "Parse_Transform_Response": ["Succeeded"]
+            },
+            "inputs": {
+              "statusCode": 200,
+              "body": "@body('Parse_Transform_Response')",
+              "headers": {
+                "Content-Type": "application/json"
+              }
+            }
+          }
+        },
+        "else": {
+          "actions": {
+            "Return_Transform_Error": {
+              "type": "Response",
+              "kind": "Http",
+              "runAfter": {},
+              "inputs": {
+                "statusCode": 502,
+                "body": {
+                  "error": "Transform step failed",
+                  "statusCode": "@outputs('Transform_Payload')['statusCode']",
+                  "details": "@body('Transform_Payload')"
+                },
+                "headers": {
+                  "Content-Type": "application/json"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Return_Request_Error": {
+        "type": "Response",
+        "kind": "Http",
+        "runAfter": {
+          "Transform_Payload": ["Failed", "TimedOut"]
+        },
+        "inputs": {
+          "statusCode": 500,
+          "body": {
+            "error": "Failed to reach transform service",
+            "details": "@result('Transform_Payload')"
+          },
+          "headers": {
+            "Content-Type": "application/json"
+          }
+        }
+      }
+    },
+    "outputs": {}
+  },
+  "kind": "Stateful"
+}

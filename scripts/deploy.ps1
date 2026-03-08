@@ -30,16 +30,45 @@ $funcName      = $deployOutput.functionAppName.value
 
 Write-Host "==> Deployed: APIM=$apimName  LogicApp=$logicAppName  FuncApp=$funcName"
 
+# --- Post-deployment: zip-deploy Logic App workflow definition ---
+# Microsoft.Web/sites/workflows does not support PUT in ARM — workflows must be
+# deployed via zip deploy to the Logic App site's wwwroot file system.
+Write-Host "==> Deploying Logic App workflow (zip deploy)..."
+$logicAppSrcPath = (Resolve-Path (Join-Path $PSScriptRoot "../src/logicapp")).Path
+$zipPath = Join-Path ([System.IO.Path]::GetTempPath()) "logicapp-workflow.zip"
+if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+Push-Location $logicAppSrcPath
+Compress-Archive -Path ".\*" -DestinationPath $zipPath -Force
+Pop-Location
+az webapp deploy `
+    --resource-group $ResourceGroup `
+    --name $logicAppName `
+    --src-path $zipPath `
+    --type zip | Out-Null
+Remove-Item $zipPath -Force
+Write-Host "==> Logic App workflow deployed."
+
 # --- Post-deployment: retrieve Logic App Standard HTTP trigger callback URL ---
+# Retry up to 6 times (3 min) — the workflow registration takes a moment after zip deploy.
 Write-Host "==> Retrieving Logic App trigger callback URL..."
 $logicAppId = az webapp show --resource-group $ResourceGroup --name $logicAppName --query id --output tsv
-
-$callbackResponse = az rest `
-    --method post `
-    --url "https://management.azure.com${logicAppId}/hostruntime/runtime/webhooks/workflow/api/management/workflows/collect-and-transform/triggers/HTTP_Request/listCallbackUrl?api-version=2022-03-01" `
-    --output json | ConvertFrom-Json
-
-$triggerUrl = $callbackResponse.value
+$triggerUrl  = $null
+$attempt     = 0
+while (-not $triggerUrl -and $attempt -lt 6) {
+    if ($attempt -gt 0) {
+        Write-Host "  Workflow not yet available, retrying in 30s (attempt $($attempt + 1)/6)..."
+        Start-Sleep -Seconds 30
+    }
+    try {
+        $callbackResponse = az rest `
+            --method post `
+            --url "https://management.azure.com${logicAppId}/hostruntime/runtime/webhooks/workflow/api/management/workflows/collect-and-transform/triggers/HTTP_Request/listCallbackUrl?api-version=2022-03-01" `
+            --output json 2>$null | ConvertFrom-Json
+        $triggerUrl = $callbackResponse.value
+    } catch { }
+    $attempt++
+}
+if (-not $triggerUrl) { throw "Failed to retrieve Logic App trigger URL after $attempt attempts." }
 Write-Host "==> Logic App trigger URL retrieved."
 
 # --- Post-deployment: update APIM named value with the real SAS trigger URL ---
