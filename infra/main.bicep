@@ -39,8 +39,14 @@ param apimPublisherEmail string = 'replace@yourdomain.com'
 @description('Display name of the APIM publisher. Shown in the developer portal.')
 param apimPublisherName string = 'Replace Me'
 
-@description('Azure OpenAI model deployment name used by the analyzer function. Must match a deployment you create inside the Azure OpenAI resource after it is provisioned.')
-param openaiDeploymentName string = 'gpt-35-turbo'
+@description('Azure OpenAI model deployment name used by the analyzer function. Automatically deployed into the OpenAI resource by this template.')
+param openaiDeploymentName string = 'gpt-4o-mini'
+
+@description('Azure OpenAI model name to deploy (must match a model available in the target region).')
+param openaiModelName string = 'gpt-4o-mini'
+
+@description('Azure OpenAI model version to deploy.')
+param openaiModelVersion string = '2024-07-18'
 
 @description('Storage account name. Must be globally unique, lowercase alphanumeric, 3-24 chars. The default "paaistsdev" matches prefix=paai / env=dev — change it when using a different prefix or environment.')
 @minLength(3)
@@ -171,12 +177,13 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
   kind: 'functionapp'
   identity: { type: 'SystemAssigned' }
   properties: {
+    httpsOnly: true
     serverFarmId: funcPlan.id
     siteConfig: {
       pythonVersion: '3.11'
       appSettings: [
         // Observability
-        { name: 'APPINSIGHTS_INSTRUMENTATIONKEY', value: appInsights.properties.InstrumentationKey }
+        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING', value: appInsights.properties.ConnectionString }
 
         // Log Analytics workspace ID — queried by the analyzer function
         { name: 'LOG_ANALYTICS_WORKSPACE_ID',     value: logAnalytics.properties.customerId }
@@ -194,20 +201,32 @@ resource functionApp 'Microsoft.Web/sites@2022-03-01' = {
 
         // Storage — blob endpoint URL used by transform function (managed identity writes)
         { name: 'STORAGE_ACCOUNT_URL',            value: storageAccount.properties.primaryEndpoints.blob }
+
+        // Remote build: triggers Oryx pip install on zip deploy (required for Python on Linux)
+        { name: 'SCM_DO_BUILD_DURING_DEPLOYMENT', value: 'true' }
+        { name: 'ENABLE_ORYX_BUILD',              value: 'true' }
       ]
     }
   }
 }
 
-// Grant Function App: Cognitive Services User on the OpenAI resource
-// (minimum permission needed to call the Azure OpenAI REST API with a managed identity token)
-resource openaiUserRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(functionApp.id, openai.id, 'cognitive-services-user')
-  scope: openai
+// ---------------------------------------------------------------------------
+// Azure OpenAI — model deployment (automated; no manual portal step required)
+// ---------------------------------------------------------------------------
+
+resource openaiModelDeployment 'Microsoft.CognitiveServices/accounts/deployments@2023-05-01' = {
+  parent: openai
+  name: openaiDeploymentName
+  sku: {
+    name: 'GlobalStandard'
+    capacity: 10  // TPM capacity in thousands (10K tokens/min)
+  }
   properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908') // Cognitive Services User
-    principalId: functionApp.identity.principalId
-    principalType: 'ServicePrincipal'
+    model: {
+      format: 'OpenAI'
+      name: openaiModelName
+      version: openaiModelVersion
+    }
   }
 }
 
@@ -222,7 +241,7 @@ module logicApp 'modules/logicapp.bicep' = {
     logicAppName: logicAppName
     functionAppTransformUrl: '${functionAppBaseUrl}/api/transform'
     storageConnectionString: storageConnectionString
-    appInsightsInstrumentationKey: appInsights.properties.InstrumentationKey
+    appInsightsConnectionString: appInsights.properties.ConnectionString
   }
 }
 
@@ -253,6 +272,7 @@ module roleAssignments 'modules/role-assignments.bicep' = {
     functionAppResourceId: functionApp.id
     logicAppPrincipalId: logicApp.outputs.logicAppPrincipalId
     logicAppResourceId: logicApp.outputs.logicAppResourceId
+    openaiName: openai.name
   }
 }
 

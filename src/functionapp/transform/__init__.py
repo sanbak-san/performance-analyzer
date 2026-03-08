@@ -11,6 +11,13 @@ REQUIRED_FIELDS = ['source', 'payload']
 STORAGE_ACCOUNT_URL = os.environ.get('STORAGE_ACCOUNT_URL', '')
 CONTAINER_NAME = 'collected-data'
 
+# Module-level singletons — reused across invocations on the same worker instance
+_credential          = ManagedIdentityCredential()
+_blob_service_client = (
+    BlobServiceClient(account_url=STORAGE_ACCOUNT_URL, credential=_credential)
+    if STORAGE_ACCOUNT_URL else None
+)
+
 
 def _validate(body: dict) -> list:
     """Return list of missing required fields."""
@@ -47,17 +54,17 @@ def _store_to_blob(data: dict) -> str:
 
     Returns the blob path on success, or an empty string if storage is unavailable.
     """
-    if not STORAGE_ACCOUNT_URL:
+    if _blob_service_client is None:
         logging.warning('STORAGE_ACCOUNT_URL is not configured; skipping blob storage.')
         return ''
 
     try:
-        credential = ManagedIdentityCredential()
-        client = BlobServiceClient(account_url=STORAGE_ACCOUNT_URL, credential=credential)
-        container_client = client.get_container_client(CONTAINER_NAME)
+        container_client = _blob_service_client.get_container_client(CONTAINER_NAME)
 
         date_prefix = datetime.now(timezone.utc).strftime('%Y/%m/%d')
-        blob_name = f"{date_prefix}/{data['source']}/{data['processedAt']}.json"
+        # Replace colons in the ISO timestamp so the path is safe on all platforms
+        safe_ts   = data['processedAt'].replace(':', '-')
+        blob_name = f"{date_prefix}/{data['source']}/{safe_ts}.json"
 
         container_client.upload_blob(
             name=blob_name,

@@ -27,8 +27,9 @@ resource logicAppTriggerUrl 'Microsoft.ApiManagement/service/namedValues@2021-08
   name: '${apimName}/${logicAppTriggerNamedValue}'
   properties: {
     displayName: logicAppTriggerNamedValue
-    // Placeholder replaced by the deploy script after the Logic App is deployed
-    value: 'placeholder-update-after-deploy'
+    // Placeholder replaced by the deploy script after the Logic App is deployed.
+    // Must be a syntactically valid absolute URL — APIM validates the send-request policy at deploy time.
+    value: 'https://placeholder.invalid/update-after-deploy'
     secret: true
   }
 }

@@ -21,8 +21,8 @@ param functionAppTransformUrl string
 @secure()
 param storageConnectionString string
 
-@description('Application Insights instrumentation key for distributed tracing of workflow executions.')
-param appInsightsInstrumentationKey string
+@description('Application Insights connection string for distributed tracing of workflow executions.')
+param appInsightsConnectionString string
 
 // Logic App Standard requires a dedicated Workflow Standard App Service Plan
 var planName = '${logicAppName}-plan'
@@ -45,6 +45,7 @@ resource logicApp 'Microsoft.Web/sites@2022-09-01' = {
     type: 'SystemAssigned'
   }
   properties: {
+    httpsOnly: true
     serverFarmId: logicAppPlan.id
     siteConfig: {
       appSettings: [
@@ -59,13 +60,16 @@ resource logicApp 'Microsoft.Web/sites@2022-09-01' = {
         { name: 'FUNCTIONS_WORKER_RUNTIME',                     value: 'node' }
         { name: 'WEBSITE_NODE_DEFAULT_VERSION',                  value: '~18' }
         // Observability
-        { name: 'APPINSIGHTS_INSTRUMENTATIONKEY',               value: appInsightsInstrumentationKey }
+        { name: 'APPLICATIONINSIGHTS_CONNECTION_STRING',         value: appInsightsConnectionString }
         // Workflow management API — needed for callback URL retrieval and portal UX
         { name: 'WORKFLOWS_SUBSCRIPTION_ID',                    value: subscription().subscriptionId }
         { name: 'WORKFLOWS_RESOURCE_GROUP_NAME',                value: resourceGroup().name }
         { name: 'WORKFLOWS_LOCATION_NAME',                      value: location }
         // Function App transform URL — referenced in workflow.json via @appsetting('FUNCTION_APP_TRANSFORM_URL')
         { name: 'FUNCTION_APP_TRANSFORM_URL',                   value: functionAppTransformUrl }
+        // Function App host key — updated by deploy.ps1 post-deployment; used in workflow.json via @appsetting('FUNCTION_APP_KEY')
+        // Note: Logic App Standard does not natively support managed identity for authLevel:function calls.
+        { name: 'FUNCTION_APP_KEY',                             value: 'placeholder-update-after-deploy' }
       ]
     }
   }

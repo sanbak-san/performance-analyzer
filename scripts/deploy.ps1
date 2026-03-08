@@ -17,18 +17,42 @@ az group create --name $ResourceGroup --location $Location | Out-Null
 
 Write-Host "==> Deploying Bicep template..."
 $templateFile = Join-Path $PSScriptRoot "../infra/main.bicep"
-$deployOutput = az deployment group create `
+$deployJson = az deployment group create `
     --resource-group $ResourceGroup `
     --template-file $templateFile `
     --parameters "env=$Env" "prefix=$Prefix" "apimPublisherEmail=$ApimPublisherEmail" "apimPublisherName=$ApimPublisherName" `
     --query "properties.outputs" `
-    --output json | ConvertFrom-Json
+    --output json `
+    --only-show-errors
+if ($LASTEXITCODE -ne 0) { throw "Bicep deployment failed (exit $LASTEXITCODE). Check the Azure Portal for deployment details." }
+$deployOutput = $deployJson | ConvertFrom-Json
+if (-not $deployOutput -or -not $deployOutput.PSObject.Properties['apimName']) {
+    throw "Deployment returned no outputs. Raw response: $deployJson"
+}
 
 $apimName      = $deployOutput.apimName.value
 $logicAppName  = $deployOutput.logicAppName.value
 $funcName      = $deployOutput.functionAppName.value
 
 Write-Host "==> Deployed: APIM=$apimName  LogicApp=$logicAppName  FuncApp=$funcName"
+
+# --- Post-deployment: retrieve Function App host key and push to Logic App app settings ---
+# The Logic App workflow calls the transform function with authLevel:function; the host key is
+# stored as FUNCTION_APP_KEY and referenced in workflow.json via @appsetting('FUNCTION_APP_KEY').
+Write-Host "==> Retrieving Function App host key..."
+$subscriptionId = az account show --query id -o tsv
+$funcKeys = az rest `
+    --method post `
+    --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.Web/sites/${funcName}/host/default/listKeys?api-version=2022-03-01" `
+    --output json | ConvertFrom-Json
+$funcHostKey = $funcKeys.functionKeys.default
+if ($funcHostKey) {
+    az webapp config appsettings set `
+        --resource-group $ResourceGroup `
+        --name $logicAppName `
+        --settings "FUNCTION_APP_KEY=$funcHostKey" | Out-Null
+    Write-Host "==> FUNCTION_APP_KEY app setting set on Logic App."
+} 
 
 # --- Post-deployment: zip-deploy Logic App workflow definition ---
 # Microsoft.Web/sites/workflows does not support PUT in ARM — workflows must be
@@ -44,7 +68,8 @@ az webapp deploy `
     --resource-group $ResourceGroup `
     --name $logicAppName `
     --src-path $zipPath `
-    --type zip | Out-Null
+    --type zip `
+    --async false | Out-Null
 Remove-Item $zipPath -Force
 Write-Host "==> Logic App workflow deployed."
 
@@ -84,7 +109,6 @@ Write-Host "==> APIM named value updated."
 
 # --- Post-deployment: retrieve APIM master subscription key ---
 Write-Host "==> Retrieving APIM subscription key..."
-$subscriptionId = az account show --query id -o tsv
 $apimSecrets = az rest `
     --method post `
     --url "https://management.azure.com/subscriptions/${subscriptionId}/resourceGroups/${ResourceGroup}/providers/Microsoft.ApiManagement/service/${apimName}/subscriptions/master/listSecrets?api-version=2021-08-01" `

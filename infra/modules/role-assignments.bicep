@@ -4,8 +4,9 @@
   Grants all managed identity access for this project in one place.
 
   Assignments:
-    - Function App → Log Analytics: Reader          (query telemetry for AI analysis)
+    - Function App → Log Analytics: Reader              (query telemetry for AI analysis)
     - Function App → Storage:       Blob Data Contributor (write transformed data to blob)
+    - Function App → OpenAI:        Cognitive Services User (call GPT model with managed identity)
     - Logic App    → Storage:       Blob Data Contributor (Logic App Standard runtime state)
 */
 
@@ -27,6 +28,9 @@ param logicAppPrincipalId string
 @description('Resource ID of the Logic App. Used to create a deterministic role assignment name.')
 param logicAppResourceId string
 
+@description('Name of the Azure OpenAI resource. Used to scope the Cognitive Services User role assignment for the Function App.')
+param openaiName string
+
 // ---------------------------------------------------------------------------
 // Existing resource references
 // ---------------------------------------------------------------------------
@@ -37,6 +41,10 @@ resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2021-06-01' exis
 
 resource storageAccount 'Microsoft.Storage/storageAccounts@2022-09-01' existing = {
   name: storageAccountName
+}
+
+resource openai 'Microsoft.CognitiveServices/accounts@2023-05-01' existing = {
+  name: openaiName
 }
 
 // ---------------------------------------------------------------------------
@@ -66,6 +74,21 @@ resource funcStorageBlobContributor 'Microsoft.Authorization/roleAssignments@202
   properties: {
     // Storage Blob Data Contributor
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'ba92f5b4-2d11-453d-a403-e96b0029c9fe')
+    principalId: functionAppPrincipalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Function App: Cognitive Services User on Azure OpenAI
+// Minimum permission needed to call the Azure OpenAI REST API with a managed identity token.
+// ---------------------------------------------------------------------------
+
+resource funcOpenaiUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  name: guid(functionAppResourceId, openai.id, 'cognitive-services-user')
+  scope: openai
+  properties: {
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'a97b65f3-24c7-4388-baec-2e87135dc908') // Cognitive Services User
     principalId: functionAppPrincipalId
     principalType: 'ServicePrincipal'
   }
